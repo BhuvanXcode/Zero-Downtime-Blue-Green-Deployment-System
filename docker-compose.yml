@@ -1,0 +1,30 @@
+services:
+  blue:
+    build: .
+    container_name: blue
+    environment:
+      APP_VERSION: "1.0"
+      ENVIRONMENT: blue
+    expose:
+      - "5000"
+
+  green:
+    build: .
+    container_name: green
+    environment:
+      APP_VERSION: "2.0"
+      ENVIRONMENT: green
+    expose:
+      - "5000"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nginx-proxy
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/active.conf:/etc/nginx/conf.d/active.conf:ro
+    depends_on:
+      - blue
+      - green

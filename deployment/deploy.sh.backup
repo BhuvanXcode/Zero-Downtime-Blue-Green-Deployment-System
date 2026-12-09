@@ -1,0 +1,90 @@
+
+#!/bin/bash
+
+set -e
+
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$PROJECT_DIR"
+
+ACTIVE_FILE="nginx/active.conf"
+
+echo "=================================="
+echo "   BLUE-GREEN DEPLOYMENT SYSTEM"
+echo "=================================="
+
+# Identify the currently active environment
+if grep -q "server blue:5000" "$ACTIVE_FILE"; then
+    CURRENT="blue"
+    TARGET="green"
+else
+    CURRENT="green"
+    TARGET="blue"
+fi
+
+echo "Current environment: $CURRENT"
+echo "Target environment:  $TARGET"
+
+# Check target environment health
+echo "Checking target environment health..."
+
+if ! docker compose exec -T "$TARGET" \
+    python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)" ; then
+    echo "ERROR: Target environment is unhealthy."
+    exit 1
+fi
+
+echo "Target environment is healthy."
+
+# Prepare new Nginx configuration
+echo "Preparing traffic switch..."
+
+cat > "$ACTIVE_FILE" <<EOF
+upstream active_backend {
+    server $TARGET:5000;
+}
+EOF
+
+# Validate Nginx configuration
+if ! docker compose exec -T nginx nginx -t; then
+    echo "ERROR: Invalid Nginx configuration."
+    exit 1
+fi
+
+# Reload Nginx without stopping the service
+if ! docker compose exec -T nginx nginx -s reload; then
+    echo "ERROR: Nginx reload failed. Restoring previous configuration."
+
+    cat > "$ACTIVE_FILE" <<EOF
+upstream active_backend {
+    server $CURRENT:5000;
+}
+EOF
+
+    docker compose exec -T nginx nginx -s reload
+    exit 1
+fi
+
+# Verify the new environment through Nginx
+echo "Verifying deployment..."
+
+if ! curl --fail --silent http://localhost/health; then
+    echo "ERROR: Deployment verification failed."
+    echo "Rolling back to $CURRENT..."
+
+    cat > "$ACTIVE_FILE" <<EOF
+upstream active_backend {
+    server $CURRENT:5000;
+}
+EOF
+
+    docker compose exec -T nginx nginx -s reload
+    exit 1
+fi
+
+echo ""
+echo "=================================="
+echo "   DEPLOYMENT SUCCESSFUL"
+echo "=================================="
+echo "Previous environment: $CURRENT"
+echo "Active environment:   $TARGET"
+echo "Traffic switched successfully."
