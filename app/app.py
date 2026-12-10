@@ -1,5 +1,6 @@
 
 from flask import Flask, jsonify
+from prometheus_flask_exporter import PrometheusMetrics
 import os
 import socket
 
@@ -7,6 +8,17 @@ app = Flask(__name__)
 
 APP_VERSION = os.getenv("APP_VERSION", "1.0")
 ENVIRONMENT = os.getenv("ENVIRONMENT", "blue")
+
+# Initialize Prometheus metrics
+metrics = PrometheusMetrics(app)
+
+# Add application information as a metric
+metrics.info(
+    "application_info",
+    "Application information",
+    version=APP_VERSION,
+    environment=ENVIRONMENT
+)
 
 @app.route("/")
 def home():
@@ -33,3 +45,4 @@ def version():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
+
