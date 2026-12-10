@@ -91,7 +91,7 @@ if ! RESPONSE=$(curl --fail --silent --show-error --max-time 5 http://localhost/
 fi
 
 # Verify the expected version is actually serving traffic
-if ! echo "$RESPONSE" | python -c \
+if ! echo "$RESPONSE" | python3 -c \
 "import sys, json; d=json.load(sys.stdin); assert d['status']=='healthy' and d['version']=='$EXPECTED_VERSION'"; then
     echo "ERROR: Unexpected application version. Rolling back."
 
