@@ -10,8 +10,52 @@ on:
     branches:
       - master
 
+concurrency:
+  group: blue-green-deployment
+  cancel-in-progress: false
+
 jobs:
+  code-quality:
+    name: Code Quality Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ruff
+        run: pip install ruff
+
+      - name: Run Ruff
+        run: ruff check app tests
+
+  dependency-audit:
+    name: Dependency Security Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Audit dependencies
+        run: pip-audit -r app/requirements.txt
+
   test-and-build:
+    name: Unit Testing
+    needs: [code-quality, dependency-audit]
     runs-on: ubuntu-latest
 
     steps:
@@ -24,17 +68,26 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -r app/requirements.txt
+        run: pip install -r app/requirements-dev.txt
 
       - name: Run Pytest
         run: pytest -v
 
+  docker-build:
+    name: Docker Image Build
+    needs: test-and-build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Build Docker image
         run: docker build -t blue-green-app:latest .
 
-
   deploy:
-    needs: test-and-build
+    name: Blue-Green Deployment
+    needs: docker-build
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: self-hosted
 
@@ -60,4 +113,26 @@ jobs:
           docker compose up -d "$TARGET"
 
           bash deployment/deploy.sh
+
+  post-deployment-test:
+    name: Post Deployment Verification
+    needs: deploy
+    runs-on: self-hosted
+
+    steps:
+      - name: Check application health
+        run: |
+          RESPONSE=$(curl -fsS http://localhost/health)
+          echo "$RESPONSE"
+
+          echo "$RESPONSE" | python3 -c '
+          import json
+          import sys
+
+          data = json.load(sys.stdin)
+
+          assert data.get("status") == "healthy"
+          assert data.get("version") in ["1.0", "2.0"]
+
+          print("Post-deployment verification successful!")
 

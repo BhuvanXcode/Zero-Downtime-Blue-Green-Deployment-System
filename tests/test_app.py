@@ -1,6 +1,6 @@
 
-import sys
 import os
+import sys
 
 sys.path.insert(
     0,
@@ -10,6 +10,7 @@ sys.path.insert(
 )
 
 from app import app
+
 
 def test_home():
     client = app.test_client()
