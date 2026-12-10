@@ -1,5 +1,5 @@
 
-name: Blue-Green Deployment CI
+name: Blue-Green Deployment CI/CD
 
 on:
   push:
@@ -31,4 +31,33 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t blue-green-app:latest .
+
+
+  deploy:
+    needs: test-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: self-hosted
+
+    steps:
+      - name: Update project repository
+        run: |
+          cd /home/bhuvan_kashyap/projects/blue-green-deployment
+          git fetch origin master
+          git reset --hard origin/master
+
+      - name: Deploy Blue-Green application
+        working-directory: /home/bhuvan_kashyap/projects/blue-green-deployment
+        run: |
+          if grep -q "server blue:5000" nginx/active.conf; then
+            TARGET=green
+          else
+            TARGET=blue
+          fi
+
+          echo "Deploying to $TARGET environment"
+
+          docker compose build "$TARGET"
+          docker compose up -d "$TARGET"
+
+          bash deployment/deploy.sh
 
