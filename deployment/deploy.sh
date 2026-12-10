@@ -89,7 +89,11 @@ if ! RESPONSE=$(curl --fail --silent --show-error --max-time 5 http://localhost/
     rm -f "$ACTIVE_FILE.rollback"
     exit 1
 fi
-
+# Simulate verification failure for rollback testing
+if [[ "${SIMULATE_VERIFY_FAILURE:-false}" == "true" ]]; then
+    echo "SIMULATION: Forcing verification failure..."
+    RESPONSE='{"status":"healthy","version":"0.0"}'
+fi
 # Verify the expected version is actually serving traffic
 if ! echo "$RESPONSE" | python3 -c \
 "import sys, json; d=json.load(sys.stdin); assert d['status']=='healthy' and d['version']=='$EXPECTED_VERSION'"; then
