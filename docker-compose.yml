@@ -28,6 +28,7 @@ services:
     depends_on:
       - blue
       - green
+
   prometheus:
     image: prom/prometheus:latest
     container_name: prometheus
@@ -38,6 +39,7 @@ services:
     depends_on:
       - blue
       - green
+
   grafana:
     image: grafana/grafana:latest
     container_name: grafana
@@ -50,6 +52,19 @@ services:
       - grafana_data:/var/lib/grafana
     depends_on:
       - prometheus
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: cadvisor
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    privileged: true
 
 volumes:
   grafana_data:

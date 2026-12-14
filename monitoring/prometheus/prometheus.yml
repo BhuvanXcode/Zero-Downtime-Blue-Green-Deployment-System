@@ -11,3 +11,6 @@ scrape_configs:
   - job_name: "green"
     static_configs:
       - targets: ["green:5000"]
+  - job_name: "cadvisor"
+    static_configs:
+      - targets: ["cadvisor:8080"]
